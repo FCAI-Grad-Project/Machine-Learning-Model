@@ -1,0 +1,44 @@
+train: /kaggle/input/datasets/youssefsobhy30/egyption-food/final_dataset/train/images
+val: /kaggle/input/datasets/youssefsobhy30/egyption-food/final_dataset/valid/images
+test: /kaggle/input/datasets/youssefsobhy30/egyption-food/final_dataset/test/images
+nc: 39
+names:
+  - Baba_Ghanoush
+  - Bamia
+  - Basbousa
+  - Batates_Frise
+  - Bechamel
+  - Bissara
+  - Eish_Baladi
+  - Fasolya_Baida
+  - Fasolya_Khudra
+  - Fattah
+  - Fattoush
+  - Feseekh
+  - Fool
+  - Gazar
+  - Goulash
+  - Hamam
+  - Hawawshi
+  - Kaware3
+  - Kebda
+  - Kibbeh
+  - Kofta
+  - Konafa
+  - Koromb
+  - Koshary
+  - Kusa
+  - Lahma
+  - Molokhia
+  - Mombar
+  - Potato_Stew
+  - Qatayef
+  - Roz_Bel_Laban
+  - Sabanekh
+  - Sayadeya
+  - Shakshuka
+  - Sogo2
+  - Taameya
+  - Taboula
+  - Tarb
+  - Umm_Ali

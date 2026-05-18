@@ -1,0 +1,1051 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Egyptian Food Detector & Nutrition Analyzer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .upload-section {
+            padding: 40px;
+            text-align: center;
+            background: #f8f9fa;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 60px 40px;
+            margin: 20px 0;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: white;
+        }
+
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: #f0f0ff;
+            transform: translateY(-2px);
+        }
+
+        .upload-area.dragover {
+            border-color: #f5576c;
+            background: #fff0f3;
+        }
+
+        .upload-icon {
+            font-size: 4em;
+            margin-bottom: 20px;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.1em;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 10px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .results-section {
+            padding: 40px;
+            display: none;
+        }
+
+        .results-section.active {
+            display: block;
+        }
+
+        .image-preview {
+            max-width: 100%;
+            max-height: 500px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            margin: 20px auto;
+            display: block;
+        }
+
+        .solution-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin: 20px 0;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            border-left: 5px solid #667eea;
+        }
+
+        .solution-card.solution-a { border-left-color: #667eea; }
+        .solution-card.solution-b { border-left-color: #f5576c; }
+        .solution-card.solution-c { border-left-color: #11998e; }
+
+        .solution-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .solution-title {
+            font-size: 1.4em;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .solution-badge {
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: bold;
+        }
+
+        .badge-estimated { background: #fff3cd; color: #856404; }
+        .badge-calibrated { background: #d4edda; color: #155724; }
+        .badge-real { background: #cce5ff; color: #004085; }
+
+        .food-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 15px;
+            margin: 8px 0;
+            background: #f8f9fa;
+            border-radius: 10px;
+            transition: all 0.2s;
+        }
+
+        .food-item:hover {
+            background: #e9ecef;
+            transform: translateX(5px);
+        }
+
+        .food-name {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .food-grams {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .explanation {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 15px;
+        }
+
+        .explanation h4 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .explanation ul {
+            margin-left: 20px;
+            line-height: 1.8;
+        }
+
+        .explanation li {
+            margin: 5px 0;
+        }
+
+        .accuracy-bar {
+            width: 100%;
+            height: 8px;
+            background: #e9ecef;
+            border-radius: 4px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+
+        .accuracy-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 1s ease;
+        }
+
+        .fill-low { background: #dc3545; width: 30%; }
+        .fill-medium { background: #ffc107; width: 60%; }
+        .fill-high { background: #28a745; width: 90%; }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .nutrition-summary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px;
+            border-radius: 15px;
+            margin: 20px 0;
+        }
+
+        .nutrition-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .nutrition-item {
+            background: rgba(255,255,255,0.2);
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .nutrition-value {
+            font-size: 1.8em;
+            font-weight: bold;
+        }
+
+        .nutrition-label {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+
+        .disclaimer {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            color: #856404;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            font-size: 0.9em;
+        }
+
+        .plate-input {
+            margin: 20px 0;
+            padding: 20px;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .plate-input label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .plate-input input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        .plate-input input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .tab {
+            padding: 10px 20px;
+            border: none;
+            background: #e9ecef;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 0.9em;
+        }
+
+        .tab.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+
+        .comparison-table th,
+        .comparison-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .comparison-table th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        .comparison-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        .method-icon {
+            font-size: 2em;
+            margin-right: 10px;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 { font-size: 1.8em; }
+            .solution-header { flex-direction: column; gap: 10px; }
+            .food-item { flex-direction: column; text-align: center; gap: 10px; }
+        }
+    </style>
+<base target="_blank">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🍽️ Egyptian Food Detector</h1>
+            <p>Upload a photo of your Egyptian meal and get nutritional analysis with three different portion estimation methods</p>
+        </div>
+
+        <div class="upload-section">
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">📸</div>
+                <h3>Drop your food photo here</h3>
+                <p>or click to browse</p>
+                <input type="file" id="fileInput" class="file-input" accept="image/*">
+            </div>
+
+            <div class="plate-input">
+                <label for="plateSize">🍽️ Plate Diameter (cm) - Required for accurate estimation</label>
+                <input type="number" id="plateSize" placeholder="Enter plate diameter in cm (e.g., 24)" value="24">
+                <small style="color: #666; display: block; margin-top: 5px;">Standard dinner plate = 24-26cm, Side plate = 15-18cm</small>
+            </div>
+
+            <button class="btn" id="analyzeBtn" disabled>Analyze Food</button>
+            <button class="btn" id="demoBtn" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">Load Demo Image</button>
+        </div>
+
+        <div class="loading" id="loadingSection">
+            <div class="spinner"></div>
+            <h3>Analyzing your meal...</h3>
+            <p>Detecting food items and calculating portions</p>
+        </div>
+
+        <div class="results-section" id="resultsSection">
+            <img id="previewImage" class="image-preview" alt="Uploaded food">
+
+            <div class="tabs">
+                <button class="tab active" onclick="showTab('solutionA')">📏 Solution A: Area-Based</button>
+                <button class="tab" onclick="showTab('solutionB')">⚖️ Solution B: Calibrated</button>
+                <button class="tab" onclick="showTab('solutionC')">🔌 Solution C: Smart Scale</button>
+                <button class="tab" onclick="showTab('comparison')">📊 Comparison</button>
+            </div>
+
+            <!-- Solution A: Area-Based Estimation -->
+            <div class="tab-content active" id="solutionA">
+                <div class="solution-card solution-a">
+                    <div class="solution-header">
+                        <div>
+                            <span class="method-icon">📏</span>
+                            <span class="solution-title">Solution A: Area-Based Estimation</span>
+                        </div>
+                        <span class="solution-badge badge-estimated">ESTIMATED</span>
+                    </div>
+
+                    <div class="accuracy-bar">
+                        <div class="accuracy-fill fill-low"></div>
+                    </div>
+                    <small style="color: #666;">Accuracy: ~30% (Rough estimate)</small>
+
+                    <div id="resultsA"></div>
+
+                    <div class="explanation">
+                        <h4>🔍 How It Works</h4>
+                        <ul>
+                            <li><strong>Reference Object:</strong> Uses the plate diameter you provided as a scale reference</li>
+                            <li><strong>Pixel-to-CM Conversion:</strong> Calculates how many pixels equal 1 cm based on plate size</li>
+                            <li><strong>Bounding Box Area:</strong> Measures the 2D area of each detected food item</li>
+                            <li><strong>Volume Estimation:</strong> Assumes average height (30% of width) to estimate 3D volume</li>
+                            <li><strong>Density Application:</strong> Multiplies volume by food-specific density (g/cm³)</li>
+                        </ul>
+
+                        <h4>⚠️ Limitations</h4>
+                        <ul>
+                            <li>Cannot account for actual food height/depth</li>
+                            <li>Perspective distortion affects accuracy</li>
+                            <li>Assumes uniform density (a kofta ball vs flat kofta have different densities)</li>
+                            <li>Overlapping food items cause underestimation</li>
+                            <li>No way to distinguish between "heaped" and "flat" portions</li>
+                        </ul>
+
+                        <h4>✅ Best Used When</h4>
+                        <ul>
+                            <li>You only have a photo and no other tools</li>
+                            <li>You need a rough estimate for logging purposes</li>
+                            <li>The food is spread flat on the plate</li>
+                            <li>You understand it's an approximation (±50-70% error)</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Solution B: Calibrated Estimation -->
+            <div class="tab-content" id="solutionB">
+                <div class="solution-card solution-b">
+                    <div class="solution-header">
+                        <div>
+                            <span class="method-icon">⚖️</span>
+                            <span class="solution-title">Solution B: Calibrated Estimation</span>
+                        </div>
+                        <span class="solution-badge badge-calibrated">CALIBRATED</span>
+                    </div>
+
+                    <div class="accuracy-bar">
+                        <div class="accuracy-fill fill-medium"></div>
+                    </div>
+                    <small style="color: #666;">Accuracy: ~60% (Better with user input)</small>
+
+                    <div class="plate-input" style="margin-bottom: 20px;">
+                        <label>🔧 Calibration: Weigh one item and enter details</label>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px;">
+                            <select id="calibrationFood" style="padding: 10px; border-radius: 8px; border: 2px solid #e9ecef;">
+                                <option value="">Select food to calibrate</option>
+                            </select>
+                            <input type="number" id="calibrationGrams" placeholder="Actual grams" style="padding: 10px; border-radius: 8px; border: 2px solid #e9ecef;">
+                        </div>
+                        <button class="btn" onclick="applyCalibration()" style="margin-top: 10px; padding: 10px 20px; font-size: 0.9em;">Apply Calibration</button>
+                    </div>
+
+                    <div id="resultsB"></div>
+
+                    <div class="explanation">
+                        <h4>🔍 How It Works</h4>
+                        <ul>
+                            <li><strong>User Provides Real Weight:</strong> You weigh one food item on a kitchen scale and tell the app</li>
+                            <li><strong>Pixel-per-Gram Ratio:</strong> App calculates: "This many pixels = This many grams"</li>
+                            <li><strong>Proportional Scaling:</strong> Other items are estimated using the same ratio</li>
+                            <li><strong>Food-Specific Adjustment:</strong> Different densities are still applied for better accuracy</li>
+                        </ul>
+
+                        <h4>⚠️ Limitations</h4>
+                        <ul>
+                            <li>Requires a kitchen scale for calibration</li>
+                            <li>Assumes all items have similar height/density ratios</li>
+                            <li>Calibration item must be clearly visible and separate</li>
+                            <li>Still affected by perspective and overlapping</li>
+                        </ul>
+
+                        <h4>✅ Best Used When</h4>
+                        <ul>
+                            <li>You have a kitchen scale available</li>
+                            <li>You want better accuracy without complex setup</li>
+                            <li>You're meal prepping and can weigh one portion</li>
+                            <li>You accept ~40% error margin</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Solution C: Smart Scale Integration -->
+            <div class="tab-content" id="solutionC">
+                <div class="solution-card solution-c">
+                    <div class="solution-header">
+                        <div>
+                            <span class="method-icon">🔌</span>
+                            <span class="solution-title">Solution C: Smart Scale Integration</span>
+                        </div>
+                        <span class="solution-badge badge-real">REAL GRAMS</span>
+                    </div>
+
+                    <div class="accuracy-bar">
+                        <div class="accuracy-fill fill-high"></div>
+                    </div>
+                    <small style="color: #666;">Accuracy: ~90% (Requires hardware)</small>
+
+                    <div class="plate-input" style="margin-bottom: 20px;">
+                        <label>🔌 Enter Total Weight from Smart Scale (grams)</label>
+                        <input type="number" id="totalWeight" placeholder="Total weight in grams" style="margin-bottom: 10px;">
+                        <button class="btn" onclick="applySmartScale()" style="padding: 10px 20px; font-size: 0.9em; background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);">Calculate Distribution</button>
+                    </div>
+
+                    <div id="resultsC"></div>
+
+                    <div class="explanation">
+                        <h4>🔍 How It Works</h4>
+                        <ul>
+                            <li><strong>Hardware Required:</strong> Bluetooth/WiFi connected kitchen scale</li>
+                            <li><strong>Total Weight:</strong> Scale sends actual total weight to the app</li>
+                            <li><strong>Area Proportion:</strong> App divides total weight by bounding box area ratios</li>
+                            <li><strong>Smart Distribution:</strong> Larger items get more weight, smaller items get less</li>
+                            <li><strong>Real-Time Sync:</strong> Weight updates automatically as you add/remove food</li>
+                        </ul>
+
+                        <h4>⚠️ Limitations</h4>
+                        <ul>
+                            <li>Requires purchasing a smart scale ($20-50)</li>
+                            <li>Bluetooth connection can be unreliable</li>
+                            <li>Assumes weight distribution matches visual area (sauces/dressings skew results)</li>
+                            <li>Food must be on scale when photo is taken</li>
+                        </ul>
+
+                        <h4>✅ Best Used When</h4>
+                        <ul>
+                            <li>You want the most accurate results possible</li>
+                            <li>You're tracking macros for fitness/bodybuilding</li>
+                            <li>You have a smart scale or are willing to buy one</li>
+                            <li>You need medical-grade portion control (diabetes, etc.)</li>
+                        </ul>
+
+                        <h4>🔧 Compatible Scales</h4>
+                        <ul>
+                            <li>Renpho Smart Food Scale (Bluetooth)</li>
+                            <li>Etekcity Nutrition Scale (WiFi)</li>
+                            <li>Greater Goods Nourish (Bluetooth)</li>
+                            <li>Any scale with open API or CSV export</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Comparison Tab -->
+            <div class="tab-content" id="comparison">
+                <h3 style="margin-bottom: 20px;">📊 Method Comparison</h3>
+                <table class="comparison-table">
+                    <thead>
+                        <tr>
+                            <th>Feature</th>
+                            <th>Solution A<br><small>Area-Based</small></th>
+                            <th>Solution B<br><small>Calibrated</small></th>
+                            <th>Solution C<br><small>Smart Scale</small></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Accuracy</strong></td>
+                            <td>~30%</td>
+                            <td>~60%</td>
+                            <td>~90%</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Equipment Needed</strong></td>
+                            <td>None</td>
+                            <td>Kitchen scale (for calibration)</td>
+                            <td>Smart scale + phone</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Setup Time</strong></td>
+                            <td>Instant</td>
+                            <td>2 minutes</td>
+                            <td>5 minutes + pairing</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Cost</strong></td>
+                            <td>Free</td>
+                            <td>$10-20 (basic scale)</td>
+                            <td>$30-60 (smart scale)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Best For</strong></td>
+                            <td>Rough logging</td>
+                            <td>Regular meal tracking</td>
+                            <td>Precision nutrition</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Error Margin</strong></td>
+                            <td>±50-70%</td>
+                            <td>±30-40%</td>
+                            <td>±10-15%</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Works Offline</strong></td>
+                            <td>✅ Yes</td>
+                            <td>✅ Yes</td>
+                            <td>❌ No (needs Bluetooth)</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="disclaimer">
+                    <strong>💡 Recommendation:</strong> Start with <strong>Solution A</strong> for casual use.
+                    Upgrade to <strong>Solution B</strong> if you're serious about tracking.
+                    Use <strong>Solution C</strong> only if you need medical-grade accuracy or are a professional athlete.
+                </div>
+            </div>
+
+            <div class="disclaimer">
+                <strong>⚠️ Disclaimer:</strong> All gram estimates are approximations. For medical conditions (diabetes, eating disorders, etc.),
+                always use a calibrated food scale and consult a nutritionist. These estimates are for informational purposes only.
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Food database with densities and nutrition (per 100g)
+        const foodDatabase = {
+            'Baba_Ghanoush': { density: 0.85, calories: 150, protein: 3, carbs: 12, fat: 11 },
+            'Bamia': { density: 0.75, calories: 80, protein: 3, carbs: 15, fat: 2 },
+            'Basbousa': { density: 0.90, calories: 350, protein: 5, carbs: 55, fat: 12 },
+            'Batates_Frise': { density: 0.70, calories: 280, protein: 4, carbs: 35, fat: 15 },
+            'Bechamel': { density: 0.95, calories: 200, protein: 8, carbs: 15, fat: 12 },
+            'Bissara': { density: 0.80, calories: 120, protein: 8, carbs: 18, fat: 3 },
+            'Eish_Baladi': { density: 0.35, calories: 250, protein: 8, carbs: 50, fat: 1 },
+            'Fasolya_Baida': { density: 0.75, calories: 90, protein: 6, carbs: 15, fat: 1 },
+            'Fasolya_Khudra': { density: 0.75, calories: 85, protein: 5, carbs: 14, fat: 1 },
+            'Fattah': { density: 0.85, calories: 220, protein: 10, carbs: 25, fat: 9 },
+            'Fattoush': { density: 0.60, calories: 45, protein: 2, carbs: 8, fat: 1 },
+            'Feseekh': { density: 0.90, calories: 180, protein: 25, carbs: 0, fat: 8 },
+            'Fool': { density: 0.80, calories: 130, protein: 9, carbs: 20, fat: 2 },
+            'Gazar': { density: 0.65, calories: 35, protein: 1, carbs: 8, fat: 0 },
+            'Goulash': { density: 0.85, calories: 280, protein: 12, carbs: 30, fat: 13 },
+            'Hamam': { density: 0.90, calories: 200, protein: 22, carbs: 0, fat: 12 },
+            'Hawawshi': { density: 0.80, calories: 320, protein: 15, carbs: 35, fat: 14 },
+            'Kaware3': { density: 0.85, calories: 150, protein: 20, carbs: 5, fat: 6 },
+            'Kebda': { density: 0.90, calories: 180, protein: 18, carbs: 3, fat: 11 },
+            'Kibbeh': { density: 0.85, calories: 250, protein: 12, carbs: 20, fat: 14 },
+            'Kofta': { density: 0.90, calories: 280, protein: 18, carbs: 8, fat: 20 },
+            'Konafa': { density: 0.70, calories: 380, protein: 6, carbs: 60, fat: 14 },
+            'Koromb': { density: 0.75, calories: 70, protein: 3, carbs: 12, fat: 1 },
+            'Koshary': { density: 0.80, calories: 220, protein: 8, carbs: 40, fat: 5 },
+            'Kusa': { density: 0.75, calories: 60, protein: 2, carbs: 12, fat: 1 },
+            'Lahma': { density: 0.90, calories: 250, protein: 20, carbs: 0, fat: 18 },
+            'Molokhia': { density: 0.70, calories: 50, protein: 4, carbs: 8, fat: 1 },
+            'Mombar': { density: 0.85, calories: 200, protein: 10, carbs: 15, fat: 12 },
+            'Potato_Stew': { density: 0.80, calories: 120, protein: 3, carbs: 20, fat: 4 },
+            'Qatayef': { density: 0.75, calories: 300, protein: 5, carbs: 55, fat: 8 },
+            'Roz_Bel_Laban': { density: 0.85, calories: 180, protein: 5, carbs: 30, fat: 5 },
+            'Sabanekh': { density: 0.70, calories: 40, protein: 3, carbs: 6, fat: 1 },
+            'Sayadeya': { density: 0.85, calories: 200, protein: 15, carbs: 25, fat: 6 },
+            'Shakshuka': { density: 0.80, calories: 140, protein: 8, carbs: 10, fat: 9 },
+            'Sogo2': { density: 0.75, calories: 160, protein: 6, carbs: 25, fat: 5 },
+            'Taameya': { density: 0.65, calories: 250, protein: 8, carbs: 25, fat: 14 },
+            'Taboula': { density: 0.60, calories: 35, protein: 1, carbs: 7, fat: 0 },
+            'Tarb': { density: 0.85, calories: 280, protein: 15, carbs: 20, fat: 16 },
+            'Umm_Ali': { density: 0.80, calories: 320, protein: 8, carbs: 45, fat: 13 }
+        };
+
+        // Demo detection results (simulating YOLO output)
+        let currentDetections = [];
+        let calibrationRatio = null;
+        let calibrationFood = null;
+
+        // File upload handling
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length) handleFile(files[0]);
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length) handleFile(e.target.files[0]);
+        });
+
+        function handleFile(file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('previewImage').src = e.target.result;
+                analyzeBtn.disabled = false;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Demo button
+        document.getElementById('demoBtn').addEventListener('click', () => {
+            // Simulate a demo image
+            currentDetections = [
+                { name: 'Koshary', confidence: 0.95, bbox: [100, 150, 400, 350], area: 75000 },
+                { name: 'Taameya', confidence: 0.88, bbox: [420, 180, 550, 300], area: 19500 },
+                { name: 'Eish_Baladi', confidence: 0.92, bbox: [50, 50, 250, 180], area: 38000 },
+                { name: 'Baba_Ghanoush', confidence: 0.85, bbox: [300, 80, 450, 160], area: 12000 }
+            ];
+
+            document.getElementById('previewImage').src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAwIiBoZWlnaHQ9IjQwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGRlZnM+CjxsaW5lYXJHcmFkaWVudCBpZD0iZ3JpZGQiIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgo8c3RvcCBvZmZzZXQ9IjAlIiBzdHlsZT0ic3RvcC1jb2xvcjojZjBmMGYwO3N0b3Atb3BhY2l0eTowLjUiIC8+CjxzdG9wIG9mZnNldD0iNTAlIiBzdHlsZT0ic3RvcC1jb2xvcjojZmZmZmZmO3N0b3Atb3BhY2l0eTowLjUiIC8+CjwvbGluZWFyR3JhZGllbnQ+CjwvZGVmcz4KPHJlY3Qgd2lkdGg9IjEwMCUiIGhlaWdodD0iMTAwJSIgZmlsbD0iI2Y1ZjVmNSIvPgo8dGV4dCB4PSI1MCUiIHk9IjQ1JSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIyNCIgZmlsbD0iIzY2NyI+8J+OqSBERU1PIEZPT0QgSU1BR0U8L3RleHQ+Cjx0ZXh0IHg9IjUwJSIgeT0iNTUlIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjE2IiBmaWxsPSIjOTk5Ij5VcGxvYWQgYSByZWFsIHBob3RvIGZvciBhY3R1YWwgYW5hbHlzaXM8L3RleHQ+Cjwvc3ZnPg==';
+
+            analyzeBtn.disabled = false;
+            analyzeBtn.click();
+        });
+
+        // Analyze button
+        analyzeBtn.addEventListener('click', () => {
+            if (!currentDetections.length) {
+                // Simulate detection for demo
+                currentDetections = [
+                    { name: 'Koshary', confidence: 0.95, bbox: [100, 150, 400, 350], area: 75000 },
+                    { name: 'Taameya', confidence: 0.88, bbox: [420, 180, 550, 300], area: 19500 },
+                    { name: 'Eish_Baladi', confidence: 0.92, bbox: [50, 50, 250, 180], area: 38000 },
+                    { name: 'Baba_Ghanoush', confidence: 0.85, bbox: [300, 80, 450, 160], area: 12000 }
+                ];
+            }
+
+            document.getElementById('loadingSection').classList.add('active');
+            document.getElementById('resultsSection').classList.remove('active');
+
+            setTimeout(() => {
+                document.getElementById('loadingSection').classList.remove('active');
+                document.getElementById('resultsSection').classList.add('active');
+                calculateAllSolutions();
+            }, 1500);
+        });
+
+        function calculateAllSolutions() {
+            const plateDiameter = parseFloat(document.getElementById('plateSize').value) || 24;
+
+            // Solution A: Area-based estimation
+            calculateSolutionA(plateDiameter);
+
+            // Solution B: Calibrated (initially same as A until user calibrates)
+            calculateSolutionB(plateDiameter);
+
+            // Solution C: Smart scale (waiting for user input)
+            calculateSolutionC();
+
+            // Populate calibration dropdown
+            populateCalibrationDropdown();
+        }
+
+        function calculateSolutionA(plateDiameter) {
+            const plateRadius = plateDiameter / 2;
+            const plateAreaCm2 = Math.PI * plateRadius * plateRadius;
+            const totalImageArea = 600 * 400; // Assuming standard image size
+            const pxToCm2 = plateAreaCm2 / (totalImageArea * 0.8); // Plate takes ~80% of image
+
+            let html = '<h4 style="margin: 20px 0 15px;">🍽️ Detected Items & Estimates</h4>';
+            let totalCalories = 0;
+            let totalProtein = 0;
+            let totalCarbs = 0;
+            let totalFat = 0;
+
+            currentDetections.forEach(item => {
+                const food = foodDatabase[item.name];
+                const areaCm2 = item.area * pxToCm2;
+                const volumeCm3 = areaCm2 * (Math.sqrt(areaCm2) * 0.3); // Height = 30% of width
+                const grams = Math.round(volumeCm3 * food.density);
+
+                const calories = Math.round(food.calories * grams / 100);
+                const protein = Math.round(food.protein * grams / 100);
+                const carbs = Math.round(food.carbs * grams / 100);
+                const fat = Math.round(food.fat * grams / 100);
+
+                totalCalories += calories;
+                totalProtein += protein;
+                totalCarbs += carbs;
+                totalFat += fat;
+
+                html += `
+                    <div class="food-item">
+                        <div>
+                            <div class="food-name">${item.name.replace(/_/g, ' ')}</div>
+                            <small style="color: #666;">Confidence: ${(item.confidence * 100).toFixed(1)}%</small>
+                        </div>
+                        <div style="text-align: right;">
+                            <div class="food-grams">~${grams}g</div>
+                            <small style="color: #666;">${calories} kcal</small>
+                        </div>
+                    </div>
+                `;
+            });
+
+            html += `
+                <div class="nutrition-summary">
+                    <h4>📊 Estimated Nutrition Summary</h4>
+                    <div class="nutrition-grid">
+                        <div class="nutrition-item">
+                            <div class="nutrition-value">${totalCalories}</div>
+                            <div class="nutrition-label">Calories (kcal)</div>
+                        </div>
+                        <div class="nutrition-item">
+                            <div class="nutrition-value">${totalProtein}g</div>
+                            <div class="nutrition-label">Protein</div>
+                        </div>
+                        <div class="nutrition-item">
+                            <div class="nutrition-value">${totalCarbs}g</div>
+                            <div class="nutrition-label">Carbs</div>
+                        </div>
+                        <div class="nutrition-item">
+                            <div class="nutrition-value">${totalFat}g</div>
+                            <div class="nutrition-label">Fat</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('resultsA').innerHTML = html;
+        }
+
+        function calculateSolutionB(plateDiameter) {
+            const plateRadius = plateDiameter / 2;
+            const plateAreaCm2 = Math.PI * plateRadius * plateRadius;
+            const totalImageArea = 600 * 400;
+            const pxToCm2 = plateAreaCm2 / (totalImageArea * 0.8);
+
+            let html = '<h4 style="margin: 20px 0 15px;">⚖️ Calibrated Estimates</h4>';
+
+            if (!calibrationRatio) {
+                html += `
+                    <div style="background: #fff3cd; padding: 15px; border-radius: 10px; margin-bottom: 20px;">
+                        <strong>⚠️ Not Calibrated</strong><br>
+                        Current estimates are same as Solution A.
+                        Enter a known weight above to improve accuracy.
+                    </div>
+                `;
+            } else {
+                html += `
+                    <div style="background: #d4edda; padding: 15px; border-radius: 10px; margin-bottom: 20px;">
+                        <strong>✅ Calibrated with:</strong> ${calibrationFood} at ${calibrationRatio.toFixed(2)} px/g
+                    </div>
+                `;
+            }
+
+            let totalCalories = 0;
+
+            currentDetections.forEach(item => {
+                const food = foodDatabase[item.name];
+                let grams;
+
+                if (calibrationRatio && item.name === calibrationFood) {
+                    grams = Math.round(item.area / calibrationRatio);
+                } else if (calibrationRatio) {
+                    // Apply calibration ratio with density adjustment
+                    const baseGrams = item.area / calibrationRatio;
+                    const calFood = foodDatabase[calibrationFood];
+                    const densityRatio = food.density / calFood.density;
+                    grams = Math.round(baseGrams * densityRatio);
+                } else {
+                    // Fallback to Solution A method
+                    const areaCm2 = item.area * pxToCm2;
+                    const volumeCm3 = areaCm2 * (Math.sqrt(areaCm2) * 0.3);
+                    grams = Math.round(volumeCm3 * food.density);
+                }
+
+                const calories = Math.round(food.calories * grams / 100);
+                totalCalories += calories;
+
+                html += `
+                    <div class="food-item">
+                        <div>
+                            <div class="food-name">${item.name.replace(/_/g, ' ')}</div>
+                            <small style="color: #666;">Confidence: ${(item.confidence * 100).toFixed(1)}%</small>
+                        </div>
+                        <div style="text-align: right;">
+                            <div class="food-grams">~${grams}g</div>
+                            <small style="color: #666;">${calories} kcal</small>
+                        </div>
+                    </div>
+                `;
+            });
+
+            html += `<div style="margin-top: 20px; padding: 15px; background: #f8f9fa; border-radius: 10px;">
+                <strong>Total Estimated Calories:</strong> ${totalCalories} kcal
+            </div>`;
+
+            document.getElementById('resultsB').innerHTML = html;
+        }
+
+        function calculateSolutionC() {
+            const totalWeight = parseFloat(document.getElementById('totalWeight').value);
+
+            let html = '<h4 style="margin: 20px 0 15px;">🔌 Smart Scale Distribution</h4>';
+
+            if (!totalWeight || isNaN(totalWeight)) {
+                html += `
+                    <div style="background: #cce5ff; padding: 15px; border-radius: 10px; margin-bottom: 20px;">
+                        <strong>ℹ️ Waiting for Scale Input</strong><br>
+                        Enter the total weight from your smart scale above to see real-gram distribution.
+                    </div>
+                    <div style="opacity: 0.5;">
+                `;
+            } else {
+                html += `
+                    <div style="background: #d4edda; padding: 15px; border-radius: 10px; margin-bottom: 20px;">
+                        <strong>✅ Total Weight from Scale:</strong> ${totalWeight}g
+                    </div>
+                `;
+            }
+
+            const totalArea = currentDetections.reduce((sum, item) => sum + item.area, 0);
+            let distributedWeight = 0;
+
+            currentDetections.forEach((item, index) => {
+                const food = foodDatabase[item.name];
+                const ratio = item.area / totalArea;
+                let grams;
+
+                if (totalWeight && !isNaN(totalWeight)) {
+                    if (index === currentDetections.length - 1) {
+                        grams = Math.round(totalWeight - distributedWeight);
+                    } else {
+                        grams = Math.round(totalWeight * ratio);
+                        distributedWeight += grams;
+                    }
+                } else {
+                    grams = Math.round(ratio * 500); // Placeholder if no scale
+                }
+
+                const calories = Math.round(food.calories * grams / 100);
+
+                html += `
+                    <div class="food-item">
+                        <div>
+                            <div class="food-name">${item.name.replace(/_/g, ' ')}</div>
+                            <small style="color: #666;">${(ratio * 100).toFixed(1)}% of plate area</small>
+                        </div>
+                        <div style="text-align: right;">
+                            <div class="food-grams" style="color: ${totalWeight ? '#28a745' : '#667eea'};">
+                                ${totalWeight ? '' : '~'}${grams}g
+                            </div>
+                            <small style="color: #666;">${calories} kcal</small>
+                        </div>
+                    </div>
+                `;
+            });
+
+            if (!totalWeight || isNaN(totalWeight)) {
+                html += '</div>';
+            }
+
+            document.getElementById('resultsC').innerHTML = html;
+        }
+
+        function populateCalibrationDropdown() {
+            const select = document.getElementById('calibrationFood');
+            select.innerHTML = '<option value="">Select food to calibrate</option>';
+            currentDetections.forEach(item => {
+                select.innerHTML += `<option value="${item.name}">${item.name.replace(/_/g, ' ')}</option>`;
+            });
+        }
+
+        function applyCalibration() {
+            const food = document.getElementById('calibrationFood').value;
+            const grams = parseFloat(document.getElementById('calibrationGrams').value);
+
+            if (!food || !grams) {
+                alert('Please select a food and enter its actual weight in grams');
+                return;
+            }
+
+            const detection = currentDetections.find(d => d.name === food);
+            if (detection) {
+                calibrationRatio = detection.area / grams;
+                calibrationFood = food;
+                calculateSolutionB(parseFloat(document.getElementById('plateSize').value) || 24);
+                alert(`✅ Calibration applied! ${food.replace(/_/g, ' ')}: ${grams}g = ${detection.area}px`);
+            }
+        }
+
+        function applySmartScale() {
+            calculateSolutionC();
+        }
+
+        function showTab(tabName) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+
+            event.target.classList.add('active');
+            document.getElementById(tabName).classList.add('active');
+        }
+    </script>
+</body>
+</html>

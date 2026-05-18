@@ -1,0 +1,10 @@
+version: '3.8'
+
+services:
+  download:
+    build: .
+    container_name: egyptian-download
+    volumes:
+      - ./Data/processed/new_15:/workspace/Data/processed/new_15
+    environment:
+      - PYTHONUNBUFFERED=1
