@@ -1,7 +1,9 @@
-train: /kaggle/input/datasets/youssefsobhy30/egyption-food/final_dataset/train/images
-val: /kaggle/input/datasets/youssefsobhy30/egyption-food/final_dataset/valid/images
-test: /kaggle/input/datasets/youssefsobhy30/egyption-food/final_dataset/test/images
-nc: 39
+train: /kaggle/input/datasets/youssefsobhy30/egyptian-food-dataset/final_dataset/train/images
+val:   /kaggle/input/datasets/youssefsobhy30/egyptian-food-dataset/final_dataset/valid/images
+test:  /kaggle/input/datasets/youssefsobhy30/egyptian-food-dataset/final_dataset/test/images
+
+nc: 45
+
 names:
   - Baba_Ghanoush
   - Bamia
@@ -42,3 +44,9 @@ names:
   - Taboula
   - Tarb
   - Umm_Ali
+  - Boiled_Eggs
+  - Cucumber
+  - Fried_Chicken
+  - Fried_Egg
+  - Rice
+  - Tomato
