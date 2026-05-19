@@ -15,8 +15,6 @@ print("Loading model...")
 detector = FoodDetector('models/best.pt')
 print("Model loaded!")
 
-DEFAULT_PLATE_WEIGHT = 600  # grams — used when no scale is available
-
 def allowed(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED
 
@@ -49,7 +47,7 @@ def detect():
             })
 
         food_names = [d['name'] for d in detections]
-        result = detector.solution(detections, total_grams=DEFAULT_PLATE_WEIGHT)
+        result = detector.solution(detections)
 
         return jsonify({
             'image_url': f'/static/uploads/{fname}',

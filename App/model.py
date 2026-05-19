@@ -3,50 +3,71 @@ import numpy as np
 from ultralytics import YOLO
 
 # ----------------------------------------------------------------------
-# Food database: density (g/cm³), calories (per 100g), weight range (min/max),
-# and a height factor (estimated food thickness relative to bounding box size)
+# Food database
+#
+# mode: 'weight'  — bulk/stew foods, estimated in grams
+#   cal              : kcal per 100 g
+#   avg_portion_g    : realistic average serving weight in grams
+#   typical_area_pct : fraction of image area that avg_portion occupies (0–1)
+#
+# mode: 'count'   — discrete items (eggs, bread, skewers …)
+#   cal              : kcal per 100 g  (used to derive cal_per_unit)
+#   unit             : display label shown to user
+#   unit_weight_g    : weight of one unit in grams
+#   typical_count    : how many units appear in a normal serving photo
+#   typical_area_pct : fraction of image area those typical_count units occupy
 # ----------------------------------------------------------------------
 FOOD_DB = {
-    'Baba_Ghanoush':  {'density': 0.85, 'cal': 90,  'min': 80,  'max': 300, 'avg': 150, 'height_factor': 0.25},
-    'Bamia':          {'density': 0.75, 'cal': 80,  'min': 200, 'max': 600, 'avg': 380, 'height_factor': 0.30},
-    'Basbousa':       {'density': 0.90, 'cal': 350, 'min': 80,  'max': 400, 'avg': 200, 'height_factor': 0.20},
-    'Batates_Frise':  {'density': 0.70, 'cal': 280, 'min': 100, 'max': 400, 'avg': 200, 'height_factor': 0.35},
-    'Bechamel':       {'density': 0.95, 'cal': 200, 'min': 200, 'max': 600, 'avg': 350, 'height_factor': 0.28},
-    'Bissara':        {'density': 0.80, 'cal': 120, 'min': 150, 'max': 500, 'avg': 300, 'height_factor': 0.26},
-    'Eish_Baladi':    {'density': 0.35, 'cal': 250, 'min': 30,  'max': 200, 'avg': 80,  'height_factor': 0.15},
-    'Fasolya_Baida':  {'density': 0.75, 'cal': 90,  'min': 150, 'max': 500, 'avg': 300, 'height_factor': 0.28},
-    'Fasolya_Khudra': {'density': 0.75, 'cal': 85,  'min': 150, 'max': 500, 'avg': 300, 'height_factor': 0.28},
-    'Fattah':         {'density': 0.85, 'cal': 220, 'min': 200, 'max': 600, 'avg': 380, 'height_factor': 0.30},
-    'Fattoush':       {'density': 0.60, 'cal': 45,  'min': 80,  'max': 300, 'avg': 150, 'height_factor': 0.22},
-    'Feseekh':        {'density': 0.90, 'cal': 180, 'min': 80,  'max': 350, 'avg': 200, 'height_factor': 0.25},
-    'Fool':           {'density': 0.80, 'cal': 130, 'min': 150, 'max': 600, 'avg': 350, 'height_factor': 0.27},
-    'Gazar':          {'density': 0.65, 'cal': 35,  'min': 50,  'max': 300, 'avg': 100, 'height_factor': 0.20},
-    'Goulash':        {'density': 0.85, 'cal': 280, 'min': 100, 'max': 500, 'avg': 250, 'height_factor': 0.25},
-    'Hamam':          {'density': 0.90, 'cal': 200, 'min': 150, 'max': 500, 'avg': 300, 'height_factor': 0.30},
-    'Hawawshi':       {'density': 0.80, 'cal': 320, 'min': 150, 'max': 500, 'avg': 300, 'height_factor': 0.28},
-    'Kaware3':        {'density': 0.85, 'cal': 150, 'min': 200, 'max': 600, 'avg': 350, 'height_factor': 0.26},
-    'Kebda':          {'density': 0.90, 'cal': 180, 'min': 100, 'max': 400, 'avg': 220, 'height_factor': 0.25},
-    'Kibbeh':         {'density': 0.85, 'cal': 250, 'min': 100, 'max': 500, 'avg': 250, 'height_factor': 0.24},
-    'Kofta':          {'density': 0.90, 'cal': 280, 'min': 150, 'max': 500, 'avg': 280, 'height_factor': 0.23},
-    'Konafa':         {'density': 0.70, 'cal': 380, 'min': 100, 'max': 500, 'avg': 250, 'height_factor': 0.20},
-    'Koromb':         {'density': 0.75, 'cal': 70,  'min': 150, 'max': 600, 'avg': 350, 'height_factor': 0.28},
-    'Koshary':        {'density': 0.80, 'cal': 220, 'min': 250, 'max': 800, 'avg': 450, 'height_factor': 0.30},
-    'Kusa':           {'density': 0.75, 'cal': 60,  'min': 150, 'max': 500, 'avg': 300, 'height_factor': 0.28},
-    'Lahma':          {'density': 0.90, 'cal': 250, 'min': 150, 'max': 500, 'avg': 300, 'height_factor': 0.27},
-    'Molokhia':       {'density': 0.70, 'cal': 50,  'min': 200, 'max': 600, 'avg': 400, 'height_factor': 0.25},
-    'Mombar':         {'density': 0.85, 'cal': 200, 'min': 100, 'max': 400, 'avg': 250, 'height_factor': 0.26},
-    'Potato_Stew':    {'density': 0.80, 'cal': 120, 'min': 200, 'max': 600, 'avg': 350, 'height_factor': 0.28},
-    'Qatayef':        {'density': 0.75, 'cal': 300, 'min': 80,  'max': 300, 'avg': 150, 'height_factor': 0.20},
-    'Roz_Bel_Laban':  {'density': 0.85, 'cal': 180, 'min': 150, 'max': 500, 'avg': 300, 'height_factor': 0.26},
-    'Sabanekh':       {'density': 0.70, 'cal': 40,  'min': 150, 'max': 500, 'avg': 300, 'height_factor': 0.22},
-    'Sayadeya':       {'density': 0.85, 'cal': 200, 'min': 200, 'max': 600, 'avg': 350, 'height_factor': 0.30},
-    'Shakshuka':      {'density': 0.80, 'cal': 140, 'min': 150, 'max': 500, 'avg': 300, 'height_factor': 0.25},
-    'Sogo2':          {'density': 0.75, 'cal': 160, 'min': 100, 'max': 400, 'avg': 250, 'height_factor': 0.23},
-    'Taameya':        {'density': 0.65, 'cal': 250, 'min': 100, 'max': 350, 'avg': 200, 'height_factor': 0.20},
-    'Taboula':        {'density': 0.60, 'cal': 35,  'min': 80,  'max': 300, 'avg': 150, 'height_factor': 0.20},
-    'Tarb':           {'density': 0.85, 'cal': 280, 'min': 100, 'max': 450, 'avg': 280, 'height_factor': 0.26},
-    'Umm_Ali':        {'density': 0.80, 'cal': 320, 'min': 150, 'max': 500, 'avg': 300, 'height_factor': 0.28},
-    'default':        {'density': 0.85, 'cal': 200, 'min': 100, 'max': 400, 'avg': 250, 'height_factor': 0.25},
+    # ── weight-based ────────────────────────────────────────────────────
+    'Baba_Ghanoush':  {'mode': 'weight', 'cal': 90,  'avg_portion_g': 150, 'typical_area_pct': 0.20},
+    'Bamia':          {'mode': 'weight', 'cal': 80,  'avg_portion_g': 350, 'typical_area_pct': 0.40},
+    'Batates_Frise':  {'mode': 'weight', 'cal': 280, 'avg_portion_g': 200, 'typical_area_pct': 0.35},
+    'Bechamel':       {'mode': 'weight', 'cal': 200, 'avg_portion_g': 300, 'typical_area_pct': 0.40},
+    'Bissara':        {'mode': 'weight', 'cal': 120, 'avg_portion_g': 250, 'typical_area_pct': 0.30},
+    'Fasolya_Baida':  {'mode': 'weight', 'cal': 90,  'avg_portion_g': 300, 'typical_area_pct': 0.35},
+    'Fasolya_Khudra': {'mode': 'weight', 'cal': 85,  'avg_portion_g': 300, 'typical_area_pct': 0.35},
+    'Fattah':         {'mode': 'weight', 'cal': 220, 'avg_portion_g': 400, 'typical_area_pct': 0.50},
+    'Fattoush':       {'mode': 'weight', 'cal': 45,  'avg_portion_g': 200, 'typical_area_pct': 0.35},
+    'Fool':           {'mode': 'weight', 'cal': 130, 'avg_portion_g': 300, 'typical_area_pct': 0.35},
+    'Gazar':          {'mode': 'weight', 'cal': 35,  'avg_portion_g': 100, 'typical_area_pct': 0.20},
+    'Kaware3':        {'mode': 'weight', 'cal': 150, 'avg_portion_g': 350, 'typical_area_pct': 0.40},
+    'Kebda':          {'mode': 'weight', 'cal': 180, 'avg_portion_g': 200, 'typical_area_pct': 0.25},
+    'Koshary':        {'mode': 'weight', 'cal': 220, 'avg_portion_g': 450, 'typical_area_pct': 0.55},
+    'Kusa':           {'mode': 'weight', 'cal': 60,  'avg_portion_g': 280, 'typical_area_pct': 0.35},
+    'Lahma':          {'mode': 'weight', 'cal': 250, 'avg_portion_g': 200, 'typical_area_pct': 0.25},
+    'Molokhia':       {'mode': 'weight', 'cal': 50,  'avg_portion_g': 400, 'typical_area_pct': 0.45},
+    'Potato_Stew':    {'mode': 'weight', 'cal': 120, 'avg_portion_g': 350, 'typical_area_pct': 0.40},
+    'Roz_Bel_Laban':  {'mode': 'weight', 'cal': 180, 'avg_portion_g': 250, 'typical_area_pct': 0.35},
+    'Sabanekh':       {'mode': 'weight', 'cal': 40,  'avg_portion_g': 250, 'typical_area_pct': 0.35},
+    'Sayadeya':       {'mode': 'weight', 'cal': 200, 'avg_portion_g': 400, 'typical_area_pct': 0.50},
+    'Shakshuka':      {'mode': 'weight', 'cal': 140, 'avg_portion_g': 300, 'typical_area_pct': 0.40},
+    'Taboula':        {'mode': 'weight', 'cal': 35,  'avg_portion_g': 150, 'typical_area_pct': 0.20},
+    'Umm_Ali':        {'mode': 'weight', 'cal': 320, 'avg_portion_g': 300, 'typical_area_pct': 0.40},
+    'Rice':           {'mode': 'weight', 'cal': 130, 'avg_portion_g': 200, 'typical_area_pct': 0.30},
+    'Cucumber':       {'mode': 'weight', 'cal': 15,  'avg_portion_g': 100, 'typical_area_pct': 0.20},
+    'Tomato':         {'mode': 'weight', 'cal': 18,  'avg_portion_g': 100, 'typical_area_pct': 0.15},
+
+    # ── count-based ─────────────────────────────────────────────────────
+    'Basbousa':   {'mode': 'count', 'cal': 350, 'unit': 'piece',  'unit_weight_g': 100, 'typical_count': 2, 'typical_area_pct': 0.20},
+    'Eish_Baladi':{'mode': 'count', 'cal': 250, 'unit': 'bread',  'unit_weight_g': 80,  'typical_count': 1, 'typical_area_pct': 0.25},
+    'Feseekh':    {'mode': 'count', 'cal': 180, 'unit': 'piece',  'unit_weight_g': 120, 'typical_count': 1, 'typical_area_pct': 0.20},
+    'Goulash':    {'mode': 'count', 'cal': 280, 'unit': 'piece',  'unit_weight_g': 150, 'typical_count': 1, 'typical_area_pct': 0.25},
+    'Hamam':      {'mode': 'count', 'cal': 200, 'unit': 'pigeon', 'unit_weight_g': 250, 'typical_count': 1, 'typical_area_pct': 0.35},
+    'Hawawshi':   {'mode': 'count', 'cal': 320, 'unit': 'piece',  'unit_weight_g': 200, 'typical_count': 1, 'typical_area_pct': 0.30},
+    'Kibbeh':     {'mode': 'count', 'cal': 250, 'unit': 'piece',  'unit_weight_g': 80,  'typical_count': 3, 'typical_area_pct': 0.25},
+    'Kofta':      {'mode': 'count', 'cal': 280, 'unit': 'skewer', 'unit_weight_g': 80,  'typical_count': 2, 'typical_area_pct': 0.25},
+    'Konafa':     {'mode': 'count', 'cal': 380, 'unit': 'piece',  'unit_weight_g': 150, 'typical_count': 1, 'typical_area_pct': 0.25},
+    'Koromb':     {'mode': 'count', 'cal': 70,  'unit': 'roll',   'unit_weight_g': 80,  'typical_count': 3, 'typical_area_pct': 0.30},
+    'Mombar':     {'mode': 'count', 'cal': 200, 'unit': 'piece',  'unit_weight_g': 100, 'typical_count': 2, 'typical_area_pct': 0.25},
+    'Qatayef':    {'mode': 'count', 'cal': 300, 'unit': 'piece',  'unit_weight_g': 70,  'typical_count': 3, 'typical_area_pct': 0.25},
+    'Sogo2':      {'mode': 'count', 'cal': 220, 'unit': 'piece',  'unit_weight_g': 60,  'typical_count': 3, 'typical_area_pct': 0.20},
+    'Taameya':    {'mode': 'count', 'cal': 250, 'unit': 'piece',  'unit_weight_g': 40,  'typical_count': 4, 'typical_area_pct': 0.20},
+    'Tarb':       {'mode': 'count', 'cal': 280, 'unit': 'piece',  'unit_weight_g': 100, 'typical_count': 2, 'typical_area_pct': 0.25},
+    'Boiled_Eggs':{'mode': 'count', 'cal': 155, 'unit': 'egg',    'unit_weight_g': 50,  'typical_count': 2, 'typical_area_pct': 0.10},
+    'Fried_Egg':  {'mode': 'count', 'cal': 190, 'unit': 'egg',    'unit_weight_g': 55,  'typical_count': 2, 'typical_area_pct': 0.15},
+    'Fried_Chicken':{'mode':'count','cal': 260, 'unit': 'piece',  'unit_weight_g': 200, 'typical_count': 1, 'typical_area_pct': 0.30},
+
+    'default':    {'mode': 'weight', 'cal': 200, 'avg_portion_g': 250, 'typical_area_pct': 0.30},
 }
 
 
@@ -75,33 +96,62 @@ class FoodDetector:
             })
         return detections
 
-    def solution(self, detections, total_grams = 600):
-        total_area = sum(d['area'] for d in detections)
+    def solution(self, detections):
         results = []
-        distributed = 0
-        for i, det in enumerate(detections):
-            info = FOOD_DB.get(det['name'], FOOD_DB['default'])
-            ratio = det['area'] / total_area
-            if i == len(detections) - 1:
-                grams = int(total_grams - distributed)
-            else:
-                grams = int(total_grams * ratio)
-                distributed += grams
-            if grams < 5 or round(det['confidence'] * 100, 1) <= 60.0 :
+        for det in detections:
+            if round(det['confidence'] * 100, 1) < 60.0:
                 continue
-            calories = int(grams * info['cal'] / 100)
-            results.append({
-                'name': det['name'],
-                'confidence': round(det['confidence'] * 100, 1),
-                'grams': grams,
-                'calories': calories,
-                'area_pct': round(ratio * 100, 1),
-            })
+
+            info = FOOD_DB.get(det['name'], FOOD_DB['default'])
+            area_pct = det['area'] / det['img_area']
+
+            if info['mode'] == 'count':
+                # How much area does one unit typically occupy?
+                single_unit_area = info['typical_area_pct'] / info['typical_count']
+                estimated_count = max(1, round(area_pct / single_unit_area))
+                # Cap at 4× the typical count to avoid wild outliers
+                estimated_count = min(estimated_count, info['typical_count'] * 4)
+
+                cal_per_unit = int(info['unit_weight_g'] * info['cal'] / 100)
+                grams = estimated_count * info['unit_weight_g']
+                calories = estimated_count * cal_per_unit
+
+                results.append({
+                    'name': det['name'],
+                    'confidence': round(det['confidence'] * 100, 1),
+                    'mode': 'count',
+                    'amount': estimated_count,
+                    'unit': info['unit'],
+                    'cal_per_unit': cal_per_unit,
+                    'calories': calories,
+                    'grams': grams,
+                    'area_pct': round(area_pct * 100, 1),
+                })
+
+            else:  # weight mode
+                scale = area_pct / info['typical_area_pct']
+                # Allow up to 3× and down to 0.3× the typical portion
+                scale = max(0.3, min(3.0, scale))
+                grams = int(info['avg_portion_g'] * scale)
+                # Round to nearest 25 g for a clean UX
+                grams = max(25, round(grams / 25) * 25)
+                calories = int(grams * info['cal'] / 100)
+
+                results.append({
+                    'name': det['name'],
+                    'confidence': round(det['confidence'] * 100, 1),
+                    'mode': 'weight',
+                    'amount': grams,
+                    'unit': 'g',
+                    'cal_per_100g': info['cal'],
+                    'calories': calories,
+                    'grams': grams,
+                    'area_pct': round(area_pct * 100, 1),
+                })
+
         return {
             'label': 'Smart Estimation',
-            'accuracy_label': '~70% accuracy',
-            'equipment': 'None needed',
-            'description': 'Total plate weight is estimated at 450 g and distributed across detected foods proportionally by their visual size. Larger items receive more grams.',
+            'accuracy_label': '~60-70% (edit amounts to improve)',
             'items': results,
             'total_calories': sum(r['calories'] for r in results),
             'total_grams': sum(r['grams'] for r in results),
