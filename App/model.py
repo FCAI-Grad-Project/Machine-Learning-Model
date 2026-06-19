@@ -150,9 +150,7 @@ class FoodDetector:
                 })
 
         return {
-            'label': 'Smart Estimation',
-            'accuracy_label': '~60-70% (edit amounts to improve)',
-            'items': results,
-            'total_calories': sum(r['calories'] for r in results),
-            'total_grams': sum(r['grams'] for r in results),
+            'items': items,
+            'total_calories': sum(i['calories'] for i in items),
+            'total_grams': sum(i['grams'] for i in items),
         }
