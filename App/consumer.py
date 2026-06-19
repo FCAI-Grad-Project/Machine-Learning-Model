@@ -52,7 +52,7 @@ def _run_detection(image_key: str, bucket: str) -> dict:
         if not detections:
             raise ValueError("No food detected in image")
 
-        return detector.solution(detections, total_grams=600)
+        return detector.solution(detections)
 
     finally:
         if tmp_path and os.path.exists(tmp_path):

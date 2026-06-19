@@ -149,6 +149,28 @@ class FoodDetector:
                     'area_pct': round(area_pct * 100, 1),
                 })
 
+        # Merge identical food names
+        merged: dict[str, dict] = {}
+        for r in results:
+            if r['name'] in merged:
+                m = merged[r['name']]
+                m['amount']    += r['amount']
+                m['grams']     += r['grams']
+                m['calories']  += r['calories']
+                m['area_pct']  += r['area_pct']
+                m['_conf_sum'] += r['confidence']
+                m['_count']    += 1
+            else:
+                merged[r['name']] = {**r, '_conf_sum': r['confidence'], '_count': 1}
+
+        items = []
+        for m in merged.values():
+            count = m.pop('_count')
+            m['confidence'] = round(m.pop('_conf_sum') / count, 1)
+            m['area_pct']   = min(round(m['area_pct'], 1), 100.0)
+            m['count']      = count
+            items.append(m)
+
         return {
             'items': items,
             'total_calories': sum(i['calories'] for i in items),
