@@ -6,3 +6,4 @@ Data
 /datasets
 /runs
 *.pt
+App/models/dino/

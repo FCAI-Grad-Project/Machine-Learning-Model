@@ -23,7 +23,7 @@ FAILED_QUEUE = "food_detection.failed"
 
 PREFETCH_COUNT = 1
 
-detector = FoodDetector("models/best.pt")
+detector = FoodDetector()
 log.info("Model ready.")
 
 minio_client = Minio(
