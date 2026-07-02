@@ -1,5 +1,6 @@
 import os
 import json
+import threading
 from pathlib import Path
 from transformers import AutoProcessor, AutoModelForZeroShotObjectDetection
 import torch
@@ -36,7 +37,7 @@ PORTION_CONFIG = {
     'mujaddara':         {'mode': 'weight', 'avg_portion_g': 300, 'typical_area_pct': 0.40},
     'shawarma':          {'mode': 'weight', 'avg_portion_g': 300, 'typical_area_pct': 0.35},
     'om ali':            {'mode': 'weight', 'avg_portion_g': 300, 'typical_area_pct': 0.40},
-    'roz bel laban':     {'mode': 'weight', 'avg_portion_g': 250, 'typical_area_pct': 0.35},
+    'rice pudding':      {'mode': 'weight', 'avg_portion_g': 250, 'typical_area_pct': 0.35},
     'bechamel':          {'mode': 'weight', 'avg_portion_g': 300, 'typical_area_pct': 0.40},
     # ── Egyptian — count ─────────────────────────────────────────────────────
     'taameya':           {'mode': 'count', 'unit': 'piece',    'unit_weight_g':  40, 'typical_count': 4, 'typical_area_pct': 0.20},
@@ -129,7 +130,6 @@ _RECIPE_ALIASES = {
     "mahshi":            "mahshi (stuffed vegetables)",
     "warak enab":        "stuffed vine leaves (warak enab)",
     "bamia":             "okra stew (bamia)",
-    "fattah":            "fatteh (layered chickpeas and yogurt)",
     "ful medames":       "alexandrian foul medames",
     "macarona bechamel": "macarona bechamel",
 }
@@ -149,8 +149,9 @@ _NUTRITION_FALLBACKS: dict[str, dict] = {
     'kibbeh':            {'cal_per_100g': 250, 'protein_per_100g': 12.0, 'fat_per_100g': 12.0, 'carbs_per_100g': 25.0, 'avg_portion_g': 240},
     'bechamel':          {'cal_per_100g': 200, 'protein_per_100g': 6.0,  'fat_per_100g': 12.0, 'carbs_per_100g': 18.0, 'avg_portion_g': 300},
     'macarona bechamel': {'cal_per_100g': 210, 'protein_per_100g': 7.0,  'fat_per_100g': 11.0, 'carbs_per_100g': 22.0, 'avg_portion_g': 350},
+    'fattah':            {'cal_per_100g': 155, 'protein_per_100g': 8.0,  'fat_per_100g': 5.0,  'carbs_per_100g': 20.0, 'avg_portion_g': 400},
     'fattoush':          {'cal_per_100g':  45, 'protein_per_100g': 1.5,  'fat_per_100g': 2.5,  'carbs_per_100g': 5.0,  'avg_portion_g': 200},
-    'roz bel laban':     {'cal_per_100g': 180, 'protein_per_100g': 5.0,  'fat_per_100g': 6.0,  'carbs_per_100g': 27.0, 'avg_portion_g': 250},
+    'rice pudding':      {'cal_per_100g': 180, 'protein_per_100g': 5.0,  'fat_per_100g': 6.0,  'carbs_per_100g': 27.0, 'avg_portion_g': 250},
     'om ali':            {'cal_per_100g': 320, 'protein_per_100g': 6.0,  'fat_per_100g': 16.0, 'carbs_per_100g': 40.0, 'avg_portion_g': 300},
     'shawarma':          {'cal_per_100g': 210, 'protein_per_100g': 18.0, 'fat_per_100g': 10.0, 'carbs_per_100g': 14.0, 'avg_portion_g': 300},
     # Staples — JSON uses verbose USDA names, not simple ones
@@ -225,6 +226,77 @@ _PORTION_DEFAULT = {
     "mode":             "weight",
     "avg_portion_g":    200,
     "typical_area_pct": 0.20,
+}
+
+CONTAINER_CAPACITY_G = {
+    'cup':        200,
+    'bowl':       400,
+    'plate':      500,
+    'container':  300,
+    'box':        400,
+    'tray':       600,
+}
+
+REFERENCE_REAL_CM = {
+    'spoon': 18.0,
+    'fork':  18.0,
+    'knife': 22.0,
+}
+
+FOOD_DEPTH_G_PER_CM2 = {
+    'default':            0.60,
+    'koshari':            0.90,
+    'molokhia':           0.80,
+    'bamia':              0.80,
+    'chicken curry':      0.75,
+    'soup':               0.50,
+    'rice pudding':       0.70,
+    'bechamel':           0.70,
+    'macarona bechamel':  0.85,
+    'om ali':             0.65,
+    'salad':              0.30,
+    'fattoush':           0.30,
+    'rice':               0.80,
+    'fried rice':         0.80,
+}
+
+_CONTAINER_LABELS = {'plate', 'bowl', 'cup', 'container', 'box', 'tray'}
+_REFERENCE_LABELS = {'spoon', 'fork', 'knife'}
+
+# English terms DINO understands → canonical PORTION_CONFIG key
+# Appended to the DINO prompt so DINO can fire on the English name, then remapped
+_DINO_ALIASES = {
+    # Egyptian dishes — descriptive English so DINO has a visual anchor
+    'rice lentils pasta tomato':  'koshari',
+    'green herb soup':            'molokhia',
+    'eggplant dip':               'baba ghanoush',
+    'fava bean stew':             'ful medames',
+    'eggs in tomato sauce':       'shakshuka',
+    'stuffed vegetables':         'mahshi',
+    'stuffed grape leaves':       'warak enab',
+    'okra stew':                  'bamia',
+    'crispy bread salad':         'fattoush',
+    'rice meat stew bread':       'fattah',
+    'pasta cream sauce baked':    'macarona bechamel',
+    'lentils rice onion':         'mujaddara',
+    'meat wrap sandwich':         'shawarma',
+    'bread pudding cream':        'om ali',
+    'semolina cake':              'basbousa',
+    'shredded pastry cheese':     'kunafa',
+    'meat pastry roll':           'hawawshi',
+    'ground meat skewers':        'kofta',
+    'chicken skewers':            'shish tawook',
+    'pita bread':                 'eish baladi',
+    'fried pastry triangle':      'sambousa',
+    'fried chickpea balls':       'taameya',
+    'fried falafel':              'falafel',
+    'bulgur meat balls':          'kibbeh',
+    'bechamel pasta bake':        'bechamel',
+    # Generic labels — more specific to reduce false positives
+    'cooked meat pieces':         'meat',
+    'grilled fish fillet':        'fish',
+    'pan fried liver':            'liver',
+    'cooked sausage links':       'sausage',
 }
 
 
@@ -333,7 +405,7 @@ _YOLO_NAME_MAP = {
     'sogo2':        'sausage',
     'mombar':       'sausage',
     'tarb':         'meat',
-    'mahalabia':    'roz bel laban',
+    'mahalabia':    'rice pudding',
     'batates frise': 'french fries',
 }
 
@@ -372,27 +444,88 @@ class FoodDetector:
         self.dino.to(self.device)
         self.dino.eval()
 
-        # DINO text encoder (BERT) has a hard 256-token limit — trim if needed
-        vocab = list(PORTION_CONFIG.keys())
+        # Context terms are fixed and must always fit — reserve their token cost first,
+        # then fill the remaining budget with food vocab (aliases first, misc last).
+        _CONTEXT_TERMS = "plate . bowl . cup . container . box . tray . spoon . fork . knife ."
+        _ctx_tokens  = len(self.processor.tokenizer.encode(_CONTEXT_TERMS))
+        _food_budget = 254 - _ctx_tokens   # 254 = 256 hard limit minus [CLS]/[SEP]
+
+        _alias_keys = list(_DINO_ALIASES.keys())
+        _intl_priority = [
+            'pizza', 'hamburger', 'sandwich', 'fried chicken', 'french fries',
+            'steak', 'rice', 'pasta', 'fried rice', 'chicken curry', 'noodles',
+            'sushi', 'ice cream', 'egg', 'fried egg', 'boiled egg', 'chicken nugget',
+            'pancake', 'waffle', 'croissant', 'donut', 'cake', 'muffin', 'cookie',
+            'hot dog', 'bread', 'salad', 'rice pudding', 'baba ghanoush',
+        ]
+        _produce = [
+            'apple', 'banana', 'mango', 'watermelon', 'strawberry', 'grapes',
+            'orange', 'lemon', 'peach', 'pineapple', 'tomato', 'cucumber',
+            'potato', 'carrot', 'broccoli', 'lettuce', 'mushroom', 'spinach',
+            'avocado', 'onion', 'corn', 'date',
+        ]
+        _misc = ['milk', 'yogurt', 'cheese', 'chocolate', 'chips', 'rice cake']
+        vocab = _alias_keys + _intl_priority + _produce + _misc
         while True:
-            prompt = " . ".join(vocab) + " ."
-            if len(self.processor.tokenizer.encode(prompt)) <= 254:
+            food_part = " . ".join(vocab) + " ."
+            if len(self.processor.tokenizer.encode(food_part)) <= _food_budget:
                 break
             vocab.pop()
-        self._dino_prompt = prompt
+        self._dino_prompt = food_part + " " + _CONTEXT_TERMS
+        assert len(self.processor.tokenizer.encode(self._dino_prompt)) <= 256, \
+            "Combined DINO prompt exceeds BERT 256-token limit"
+
+        self._tls = threading.local()
 
     def _yolo_to_key(self, raw_name: str) -> str:
         norm = raw_name.lower().replace("_", " ")
         return _YOLO_NAME_MAP.get(norm) or _YOLO_NAME_MAP.get(raw_name.lower()) or norm
 
     def _dedup(self, candidates: list, accepted: list) -> list:
-        """Return candidates that don't spatially overlap any accepted detection."""
         kept = []
         for cand in candidates:
             overlap = any(_iou(cand["bbox"], acc["bbox"]) > 0.45 for acc in accepted)
             if not overlap:
                 kept.append(cand)
         return kept
+
+    def _estimate_grams(self, name: str, food_area: float, img_area: float,
+                        portion: dict, nutrition: dict, ctx: dict | None = None) -> tuple:
+        if ctx is None:
+            ctx = getattr(self._tls, "_context", {})
+        methods = []
+
+        cont = ctx.get("container")
+        if cont and cont["area"] > 0:
+            capacity = CONTAINER_CAPACITY_G.get(cont["name"], 300)
+            fill     = min(food_area / cont["area"], 1.0)
+            methods.append(("container", capacity * fill))
+
+        ref = ctx.get("reference")
+        if ref:
+            x1, y1, x2, y2 = ref["bbox"]
+            ref_px   = max(x2 - x1, y2 - y1)
+            real_cm  = REFERENCE_REAL_CM.get(ref["name"], 18.0)
+            if ref_px > 0:
+                px_per_cm     = ref_px / real_cm
+                food_area_cm2 = food_area / (px_per_cm ** 2)
+                depth         = FOOD_DEPTH_G_PER_CM2.get(name, FOOD_DEPTH_G_PER_CM2["default"])
+                methods.append(("reference", food_area_cm2 * depth))
+
+        area_pct = food_area / img_area
+        avg_g    = portion.get("avg_portion_g", nutrition.get("avg_portion_g", 200))
+        scale    = max(0.3, min(3.0, area_pct / portion["typical_area_pct"]))
+        methods.append(("area", avg_g * scale))
+
+        if len(methods) == 1:
+            label, raw = methods[0]
+        elif len(methods) == 2:
+            label, raw = methods[0]
+        else:
+            raw   = 0.6 * methods[0][1] + 0.4 * methods[1][1]
+            label = "container+reference"
+
+        return max(25, (int(raw) // 25) * 25), label
 
     def detect(self, image_path: str) -> list:
         image = Image.open(image_path).convert("RGB")
@@ -415,7 +548,7 @@ class FoodDetector:
                     "img_area":   total_area,
                 })
 
-        # ── 2. DINO: open-vocabulary for everything YOLO didn't detect ───────
+        # ── 2. DINO: single combined pass — food vocab + context terms ───────
         inputs = self.processor(
             images=image, text=self._dino_prompt, return_tensors="pt"
         ).to(self.device)
@@ -428,27 +561,48 @@ class FoodDetector:
             text_threshold=0.25,
             target_sizes=[(img_h, img_w)],
         )[0]
-        dino_dets = []
+        dino_dets  = []
+        containers = []
+        references = []
         for score, label, box in zip(
             dino_results["scores"], dino_results["labels"], dino_results["boxes"]
         ):
             name = label.strip()
-            # Discard any label DINO invented that isn't in our defined vocabulary
-            if name not in PORTION_CONFIG:
-                continue
             x1, y1, x2, y2 = box.tolist()
-            dino_dets.append({
-                "name":       name,
-                "confidence": float(score),
-                "bbox":       [x1, y1, x2, y2],
-                "area":       float((x2 - x1) * (y2 - y1)),
-                "img_area":   total_area,
-            })
+            if name in _CONTAINER_LABELS:
+                containers.append({
+                    "name": name, "confidence": float(score),
+                    "bbox": [x1, y1, x2, y2],
+                    "area": float((x2 - x1) * (y2 - y1)),
+                })
+            elif name in _REFERENCE_LABELS:
+                references.append({
+                    "name": name, "confidence": float(score),
+                    "bbox": [x1, y1, x2, y2],
+                    "area": float((x2 - x1) * (y2 - y1)),
+                })
+            else:
+                name = _DINO_ALIASES.get(name, name)
+                if name not in PORTION_CONFIG:
+                    continue
+                dino_dets.append({
+                    "name":       name,
+                    "confidence": float(score),
+                    "bbox":       [x1, y1, x2, y2],
+                    "area":       float((x2 - x1) * (y2 - y1)),
+                    "img_area":   total_area,
+                })
         detections += self._dedup(dino_dets, detections)
 
+        self._tls._context = {
+            "container": max(containers, key=lambda x: x["area"])       if containers else None,
+            "reference": max(references, key=lambda x: x["confidence"]) if references else None,
+        }
         return detections
 
-    def solution(self, detections: list) -> dict:
+    def solution(self, detections: list, ctx: dict | None = None) -> dict:
+        if ctx is None:
+            ctx = getattr(self._tls, "_context", {})
         groups: dict[str, list] = {}
         for det in detections:
             if det["confidence"] * 100 < 35.0:
@@ -480,49 +634,60 @@ class FoodDetector:
                 calories = estimated_count * cal_unit
 
                 items.append({
-                    "name":         name,
-                    "confidence":   round(avg_conf * 100, 1),
-                    "mode":         "count",
-                    "amount":       estimated_count,
-                    "unit":         portion["unit"],
-                    "cal_per_unit": cal_unit,
-                    "calories":     calories,
-                    "grams":        grams,
-                    "protein_g":    round(nutrition["protein_per_100g"] * grams / 100, 1),
-                    "fat_g":        round(nutrition["fat_per_100g"]     * grams / 100, 1),
-                    "carbs_g":      round(nutrition["carbs_per_100g"]   * grams / 100, 1),
-                    "area_pct":     round(min(area_pct * 100, 100.0), 1),
-                    "count":        n_boxes,
+                    "name":               name,
+                    "confidence":         round(avg_conf * 100, 1),
+                    "mode":               "count",
+                    "amount":             estimated_count,
+                    "unit":               portion["unit"],
+                    "cal_per_unit":       cal_unit,
+                    "calories":           calories,
+                    "grams":              grams,
+                    "protein_g":          round(nutrition["protein_per_100g"] * grams / 100, 1),
+                    "fat_g":              round(nutrition["fat_per_100g"]     * grams / 100, 1),
+                    "carbs_g":            round(nutrition["carbs_per_100g"]   * grams / 100, 1),
+                    "area_pct":           round(min(area_pct * 100, 100.0), 1),
+                    "count":              n_boxes,
+                    "estimation_method":  "count",
                 })
 
             else:
-                avg_g    = portion.get("avg_portion_g", nutrition.get("avg_portion_g", 200))
-                scale    = area_pct / portion["typical_area_pct"]
-                scale    = max(0.3, min(3.0, scale))
-                grams    = max(25, round(int(avg_g * scale) / 25) * 25)
+                grams, est_method = self._estimate_grams(
+                    name, total_area, img_area, portion, nutrition, ctx=ctx
+                )
                 calories = int(grams * nutrition["cal_per_100g"] / 100)
 
                 items.append({
-                    "name":          name,
-                    "confidence":    round(avg_conf * 100, 1),
-                    "mode":          "weight",
-                    "amount":        grams,
-                    "unit":          "g",
-                    "cal_per_100g":  nutrition["cal_per_100g"],
-                    "calories":      calories,
-                    "grams":         grams,
-                    "protein_g":     round(nutrition["protein_per_100g"] * grams / 100, 1),
-                    "fat_g":         round(nutrition["fat_per_100g"]     * grams / 100, 1),
-                    "carbs_g":       round(nutrition["carbs_per_100g"]   * grams / 100, 1),
-                    "area_pct":      round(min(area_pct * 100, 100.0), 1),
-                    "count":         n_boxes,
+                    "name":               name,
+                    "confidence":         round(avg_conf * 100, 1),
+                    "mode":               "weight",
+                    "amount":             grams,
+                    "unit":               "g",
+                    "cal_per_100g":       nutrition["cal_per_100g"],
+                    "calories":           calories,
+                    "grams":              grams,
+                    "protein_g":          round(nutrition["protein_per_100g"] * grams / 100, 1),
+                    "fat_g":              round(nutrition["fat_per_100g"]     * grams / 100, 1),
+                    "carbs_g":            round(nutrition["carbs_per_100g"]   * grams / 100, 1),
+                    "area_pct":           round(min(area_pct * 100, 100.0), 1),
+                    "count":              n_boxes,
+                    "estimation_method":  est_method,
                 })
 
+        methods_used = {i.get("estimation_method") for i in items}
+        if "container+reference" in methods_used:
+            quality = "high"
+        elif methods_used & {"container", "reference"}:
+            quality = "medium"
+        else:
+            quality = "low"
+
         return {
-            "items":           items,
-            "total_calories":  sum(i["calories"]  for i in items),
-            "total_grams":     sum(i["grams"]     for i in items),
-            "total_protein_g": round(sum(i["protein_g"] for i in items), 1),
-            "total_fat_g":     round(sum(i["fat_g"]     for i in items), 1),
-            "total_carbs_g":   round(sum(i["carbs_g"]   for i in items), 1),
+            "items":                       items,
+            "total_calories":              sum(i["calories"]  for i in items),
+            "total_grams":                 sum(i["grams"]     for i in items),
+            "total_protein_g":             round(sum(i["protein_g"] for i in items), 1),
+            "total_fat_g":                 round(sum(i["fat_g"]     for i in items), 1),
+            "total_carbs_g":               round(sum(i["carbs_g"]   for i in items), 1),
+            "estimation_quality":          quality,
+            "requires_portion_confirmation": True,
         }
